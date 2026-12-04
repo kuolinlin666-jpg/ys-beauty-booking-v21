@@ -1,0 +1,151 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+  <title>Y.S 美學｜V21 LINE 登入測試</title>
+
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #fff9f6;
+      color: #805665;
+      font-family: Arial, sans-serif;
+    }
+    header {
+      padding: 45px 20px;
+      text-align: center;
+      background: linear-gradient(135deg,
+        #d9afb7, #986875);
+      color: white;
+    }
+    h1 {
+      letter-spacing: 5px;
+      margin: 0 0 15px;
+    }
+    main {
+      max-width: 500px;
+      margin: 25px auto;
+      padding: 20px;
+    }
+    #status {
+      background: white;
+      border: 1px solid #d9afb7;
+      border-radius: 15px;
+      padding: 20px;
+      line-height: 1.8;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    button {
+      width: 100%;
+      margin-top: 20px;
+      padding: 15px;
+      background: #a67583;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <h1>Y.S 美學</h1>
+  <p>專屬美麗・線上預約</p>
+  <p>溫柔・安心・美麗・自信</p>
+</header>
+
+<main>
+  <h2>V21｜LINE 登入測試</h2>
+
+  <div id="status">
+    正在檢查 LINE 登入環境…
+  </div>
+
+  <button id="login" hidden>
+    使用 LINE 登入
+  </button>
+</main>
+
+<script>
+  const LIFF_ID = "請填入V21測試LIFF_ID";
+
+  const statusBox =
+    document.getElementById("status");
+
+  const loginButton =
+    document.getElementById("login");
+
+  async function start() {
+    let timer;
+
+    try {
+      if (typeof liff === "undefined") {
+        throw new Error("LIFF SDK 尚未載入");
+      }
+
+      statusBox.textContent =
+        "LIFF SDK 已載入\n正在初始化…";
+
+      await Promise.race([
+        liff.init({ liffId: LIFF_ID }),
+
+        new Promise((resolve, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error(
+              "LIFF 初始化超過15秒"
+            ));
+          }, 15000);
+        })
+      ]);
+
+      clearTimeout(timer);
+
+      if (!liff.isLoggedIn()) {
+        statusBox.textContent =
+          "✓ LIFF 初始化成功\n" +
+          "尚未登入 LINE";
+
+        loginButton.hidden = false;
+
+        loginButton.onclick = () => {
+          liff.login();
+        };
+
+        return;
+      }
+
+      const profile = await liff.getProfile();
+
+      statusBox.textContent =
+        "✓ LIFF 初始化成功\n" +
+        "✓ LINE 登入成功\n" +
+        "✓ 顧客身分識別成功\n\n" +
+        "歡迎：" + profile.displayName + "\n" +
+        "LINE 內開啟：" +
+        (liff.isInClient() ? "是" : "否") +
+        "\niframe 環境：" +
+        (window.self !== window.top ? "是" : "否");
+
+    } catch (error) {
+      statusBox.textContent =
+        "⚠ LINE 初始化失敗\n" +
+        error.message;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  start();
+</script>
+
+</body>
+</html>
