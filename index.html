@@ -134,7 +134,44 @@ const LIFF_ID = "2012982010-Aqhr4D9q";
         (liff.isInClient() ? "是" : "否") +
         "\niframe 環境：" +
         (window.self !== window.top ? "是" : "否");
+    // V21 API 跨網域連線測試
+    statusBox.textContent +=
+      "\n\n正在測試 V21 API 連線…";
 
+    try {
+      const apiUrl =
+        "https://script.google.com/macros/s/AKfycbyslc7hc3-CK7Hz9jhsY7RClR1tLPjjlZgPPqpXyHcp_iFeJBVhieE7eDeO3yF8J0K4/exec";
+
+      const response = await fetch(apiUrl, {
+        method: "GET",
+        redirect: "follow"
+      });
+
+      if (!response.ok) {
+        throw new Error("HTTP " + response.status);
+      }
+
+      const data = await response.json();
+
+      if (!data.success) {
+        throw new Error("API 回傳失敗");
+      }
+
+      statusBox.textContent +=
+        "\n✓ V21 API 連線成功" +
+        "\n✓ 預約設定讀取成功" +
+        "\n\n最早預約：" +
+        data.dateRange.minDate +
+        "\n最遠預約：" +
+        data.dateRange.maxDate +
+        "\n固定時段：" +
+        data.settings.slots.join("、");
+
+    } catch (apiError) {
+      statusBox.textContent +=
+        "\n⚠ API 連線失敗：" +
+        apiError.message;
+    }
     } catch (error) {
       statusBox.textContent =
         "⚠ LINE 初始化失敗\n" +
