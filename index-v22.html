@@ -1,0 +1,602 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Y.S 美學｜V22 線上預約</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+:root {
+  --primary: #B5818D;
+  --secondary: #80505B;
+  --background: #FAF4F1;
+  --light: #FFF9F5;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--secondary);
+  font-family: "Noto Sans TC", Arial, sans-serif;
+}
+
+header {
+  text-align: center;
+  padding: 38px 20px;
+  background: linear-gradient(135deg,
+    #DFC0C5, #B5818D, #986875);
+  color: white;
+}
+
+header h1 {
+  font-size: 32px;
+  letter-spacing: 5px;
+  margin: 0 0 10px;
+}
+
+header p {
+  margin: 10px 0;
+  letter-spacing: 2px;
+}
+
+main {
+  max-width: 600px;
+  margin: auto;
+  padding: 18px;
+}
+
+.card {
+  background: white;
+  border: 1px solid #EAD8DC;
+  border-radius: 18px;
+  padding: 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 4px 15px #80505B0A;
+}
+
+h2 {
+  font-size: 17px;
+  margin: 0 0 18px;
+}
+
+label {
+  display: block;
+  margin: 14px 0 8px;
+  font-size: 14px;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #D9BCC4;
+  border-radius: 10px;
+  background: white;
+  color: #80505B;
+  font: inherit;
+}
+
+textarea {
+  min-height: 85px;
+  resize: vertical;
+}
+
+button {
+  cursor: pointer;
+  border: 1px solid #D9BCC4;
+  border-radius: 12px;
+  background: white;
+  color: #80505B;
+  padding: 14px;
+  font: inherit;
+}
+
+button.selected, button.primary {
+  background: var(--primary);
+  color: white;
+  border-color: var(--primary);
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.full { width: 100%; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.stack {
+  display: grid;
+  gap: 10px;
+}
+
+#status {
+  line-height: 1.8;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+#serviceInfo {
+  margin-top: 12px;
+  line-height: 1.8;
+}
+
+.notice {
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+footer {
+  padding: 20px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+[hidden] { display: none !important; }
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Y.S 美學</h1>
+  <p>Beauty &amp; Aesthetics</p>
+  <p>專屬美麗・線上預約</p>
+  <small>溫柔・安心・美麗・自信</small>
+</header>
+
+<main>
+
+<section class="card">
+  <div id="status">正在載入預約系統…</div>
+  <button id="login" class="primary full"
+          hidden>使用 LINE 登入</button>
+</section>
+
+<section class="card">
+  <h2>01｜選擇服務分類</h2>
+  <div id="categories" class="grid"></div>
+
+  <label for="service">服務項目</label>
+  <select id="service" disabled>
+    <option value="">請先選擇服務分類</option>
+  </select>
+
+  <div id="serviceInfo"></div>
+</section>
+
+<section class="card">
+  <h2>02｜選擇服務地點</h2>
+  <div id="locations" class="stack"></div>
+
+  <div id="addressBox" hidden>
+    <label for="address">到府服務地址（必填）</label>
+    <input id="address"
+           placeholder="請填寫完整服務地址">
+  </div>
+</section>
+
+<section class="card">
+  <h2>03｜選擇預約日期</h2>
+  <input id="date" type="date" disabled>
+  <p id="dateHint" class="notice"></p>
+</section>
+
+<section class="card">
+  <h2>04｜選擇預約時段</h2>
+  <div id="slots" class="grid"></div>
+  <p id="slotHint" class="notice">
+    請先選擇服務及日期。
+  </p>
+</section>
+
+<section class="card">
+  <h2>05｜填寫顧客資料</h2>
+
+  <label for="name">顧客姓名</label>
+  <input id="name" autocomplete="name"
+         placeholder="請輸入姓名">
+
+  <label for="phone">聯絡電話</label>
+  <input id="phone" type="tel"
+         autocomplete="tel"
+         placeholder="09XXXXXXXX"
+         maxlength="10">
+
+  <label for="note">其他備註（選填）</label>
+  <textarea id="note"
+            placeholder="如有其他需求，請在此填寫"></textarea>
+</section>
+
+<section class="card">
+  <h2>06｜預約須知</h2>
+  <div id="rules" class="notice"></div>
+
+  <button class="primary full" disabled>
+    確認送出預約（測試階段）
+  </button>
+
+  <p class="notice">
+    目前為 V22 測試網頁，暫不建立正式預約。
+    請勿填寫真實個人資料。
+  </p>
+</section>
+
+<section class="card">
+  <h2>我的預約</h2>
+  <button id="myBookings" class="full" disabled>
+    查詢我的預約
+  </button>
+  <div id="bookingList"></div>
+</section>
+
+</main>
+
+<footer>
+  Y.S 美學｜Beauty &amp; Aesthetics<br>
+  V22 預約系統測試版
+</footer>
+
+<script>
+"use strict";
+
+const LIFF_ID = "2012982010-Aqhr4D9q";
+
+const API_URL =
+  "https://script.google.com/macros/s/AKfycby6Ba4n1SuDvAzVHu0iYGu_hBw7DlaaRLjEP8kAmWni4_Iy5e92m08gBKveFbyZtKZY/exec";
+
+const $ = id => document.getElementById(id);
+
+let pageData = null;
+let categoryId = "";
+let locationId = "";
+let selectedTime = "";
+let requestNumber = 0;
+
+function money(value) {
+  return "NT$" + Number(value).toLocaleString("zh-TW");
+}
+
+async function apiGet(action, params = {}) {
+  const url = new URL(API_URL);
+
+  url.searchParams.set("api", "v22");
+  url.searchParams.set("action", action);
+
+  Object.entries(params).forEach(([key, value]) => {
+    url.searchParams.set(key, value);
+  });
+
+  const response = await fetch(url.toString(), {
+    method: "GET",
+    redirect: "follow",
+    cache: "no-store"
+  });
+
+  if (!response.ok) {
+    throw new Error("HTTP " + response.status);
+  }
+
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || "資料讀取失敗");
+  }
+
+  return data;
+}
+
+async function apiPost(action) {
+  const idToken = liff.getIDToken();
+
+  if (!idToken) {
+    throw new Error("請重新登入 LINE");
+  }
+
+  const url = new URL(API_URL);
+  url.searchParams.set("api", "v22");
+
+  const response = await fetch(url.toString(), {
+    method: "POST",
+    redirect: "follow",
+    headers: {
+      "Content-Type": "text/plain;charset=UTF-8"
+    },
+    body: JSON.stringify({
+      api: "v22",
+      action: action,
+      idToken: idToken
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error("HTTP " + response.status);
+  }
+
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || "驗證失敗");
+  }
+
+  return data;
+}
+
+function makeButton(container, text, callback) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
+  button.addEventListener("click", callback);
+  container.appendChild(button);
+  return button;
+}
+
+function selectButton(container, button) {
+  container.querySelectorAll("button").forEach(b => {
+    b.classList.toggle("selected", b === button);
+  });
+}
+
+function normalize(value) {
+  return String(value || "")
+    .replace(/\s/g, "")
+    .toUpperCase();
+}
+
+function renderCategories() {
+  $("categories").replaceChildren();
+
+  pageData.categories
+    .filter(item => item.enabled)
+    .forEach(item => {
+      const button = makeButton(
+        $("categories"),
+        item.name,
+        () => {
+          categoryId = item.id;
+          selectButton($("categories"), button);
+          renderServices(item);
+          loadSlots();
+        }
+      );
+    });
+}
+
+function renderServices(category) {
+  const select = $("service");
+
+  select.replaceChildren(
+    new Option("請選擇服務項目", "")
+  );
+
+  $("serviceInfo").textContent = "";
+
+  pageData.services.filter(service => {
+    return normalize(service.category) ===
+           normalize(category.name) ||
+           normalize(service.category) ===
+           normalize(category.id);
+  }).forEach(service => {
+    select.add(new Option(
+      service.name + "｜" + money(service.price),
+      service.id
+    ));
+  });
+
+  select.disabled = false;
+}
+
+function renderLocations() {
+  $("locations").replaceChildren();
+
+  pageData.locations
+    .filter(item => item.enabled)
+    .forEach(item => {
+      const button = makeButton(
+        $("locations"),
+        item.name,
+        () => {
+          locationId = item.id;
+          selectButton($("locations"), button);
+
+          $("addressBox").hidden =
+            !item.addressRequired;
+
+          $("address").required =
+            Boolean(item.addressRequired);
+
+          if (!item.addressRequired) {
+            $("address").value = "";
+          }
+        }
+      );
+    });
+}
+
+function renderSettings() {
+  $("date").min = pageData.dateRange.min;
+  $("date").max = pageData.dateRange.max;
+  $("date").disabled = false;
+
+  $("dateHint").textContent =
+    "開放預約：" + pageData.dateRange.min +
+    " ～ " + pageData.dateRange.max;
+
+  const settings = pageData.settings;
+
+  $("rules").textContent =
+    "最早提前 " + settings.minAdvanceDays +
+    " 天預約；最遠開放 " +
+    settings.maxAdvanceDays +
+    " 天。每日最多 " +
+    settings.maxDailyBookings +
+    " 組預約。取消須距預約時間至少 " +
+    settings.cancelBeforeHours + " 小時。";
+}
+
+async function loadSlots() {
+  const currentRequest = ++requestNumber;
+
+  selectedTime = "";
+  $("slots").replaceChildren();
+
+  const serviceId = $("service").value;
+  const date = $("date").value;
+
+  if (!serviceId || !date) {
+    $("slotHint").textContent =
+      "請先選擇服務及日期。";
+    return;
+  }
+
+  $("slotHint").textContent =
+    "正在查詢即時空位…";
+
+  try {
+    const data = await apiGet("slots", {
+      serviceId: serviceId,
+      date: date
+    });
+
+    if (currentRequest !== requestNumber) return;
+
+    data.slots.forEach(item => {
+      const button = makeButton(
+        $("slots"),
+        item.time + "｜" + item.status,
+        () => {
+          selectedTime = item.time;
+          selectButton($("slots"), button);
+        }
+      );
+
+      button.disabled = !item.available;
+    });
+
+    $("slotHint").textContent =
+      "當日已預約：" + data.dailyCount +
+      " / " + data.maxDailyBookings + " 組";
+
+  } catch (error) {
+    if (currentRequest !== requestNumber) return;
+
+    $("slotHint").textContent =
+      "空位讀取失敗：" + error.message;
+  }
+}
+
+$("service").addEventListener("change", () => {
+  const service = pageData.services.find(
+    item => item.id === $("service").value
+  );
+
+  $("serviceInfo").textContent = service
+    ? "服務時間：" + service.duration +
+      " 分鐘｜服務費用：" + money(service.price)
+    : "";
+
+  loadSlots();
+});
+
+$("date").addEventListener("change", loadSlots);
+
+$("myBookings").addEventListener("click", async () => {
+  const button = $("myBookings");
+  button.disabled = true;
+
+  $("bookingList").textContent = "正在查詢…";
+
+  try {
+    const data = await apiPost("myBookings");
+
+    $("bookingList").replaceChildren();
+
+    if (!data.bookings.length) {
+      $("bookingList").textContent =
+        "目前沒有預約紀錄。";
+    }
+
+    data.bookings.forEach(item => {
+      const block = document.createElement("p");
+      block.className = "notice";
+
+      block.textContent =
+        item.serviceName + "｜" +
+        item.date + " " + item.time + "｜" +
+        item.location + "｜" + item.status;
+
+      $("bookingList").appendChild(block);
+    });
+
+  } catch (error) {
+    $("bookingList").textContent =
+      "查詢失敗：" + error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+async function start() {
+  try {
+    pageData = await apiGet("init");
+
+    if (pageData.version !== "V22") {
+      throw new Error("API 版本不正確");
+    }
+
+    renderCategories();
+    renderLocations();
+    renderSettings();
+
+    $("status").textContent =
+      "✓ V22 預約資料載入成功";
+
+  } catch (error) {
+    $("status").textContent =
+      "預約資料載入失敗：" + error.message;
+    return;
+  }
+
+  try {
+    await liff.init({ liffId: LIFF_ID });
+
+    if (!liff.isLoggedIn()) {
+      $("status").textContent +=
+        "｜尚未登入 LINE";
+
+      $("login").hidden = false;
+      $("login").onclick = () => liff.login();
+      return;
+    }
+
+    $("status").textContent =
+      "LINE 已登入，正在驗證身分…";
+
+    const identity = await apiPost("identity");
+
+    $("status").textContent =
+      "✓ LINE 身分驗證成功｜歡迎 " +
+      identity.displayName;
+
+    $("myBookings").disabled = false;
+
+  } catch (error) {
+    $("status").textContent =
+      "LINE 驗證尚未完成：" + error.message;
+  }
+}
+
+start();
+</script>
+
+</body>
+</html>
