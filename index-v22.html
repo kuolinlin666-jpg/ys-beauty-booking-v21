@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -220,14 +219,14 @@ footer {
 <section class="card">
   <h2>06｜預約須知</h2>
   <div id="rules" class="notice"></div>
+  <p id="submitResult" class="notice" role="status"></p>
 
-  <button class="primary full" disabled>
-    確認送出預約（測試階段）
+  <button id="submitBooking" class="primary full" disabled>
+    確認送出預約
   </button>
 
   <p class="notice">
-    目前為 V22 測試網頁，暫不建立正式預約。
-    請勿填寫真實個人資料。
+    目前為 V22 寫入測試版，送出將建立真實日曆及預約紀錄。請勿提供不必要的個人資料。
   </p>
 </section>
 
@@ -295,7 +294,7 @@ async function apiGet(action, params = {}) {
   return data;
 }
 
-async function apiPost(action) {
+async function apiPost(action, payload = {}) {
   const idToken = liff.getIDToken();
 
   if (!idToken) {
@@ -314,7 +313,8 @@ async function apiPost(action) {
     body: JSON.stringify({
       api: "v22",
       action: action,
-      idToken: idToken
+      idToken: idToken,
+      ...payload
     })
   });
 
@@ -324,7 +324,7 @@ async function apiPost(action) {
 
   const data = await response.json();
 
-  if (!data.success) {
+  if (!data.success && action !== "book" && action !== "cancel") {
     throw new Error(data.message || "驗證失敗");
   }
 
@@ -535,6 +535,21 @@ $("myBookings").addEventListener("click", async () => {
         item.location + "｜" + item.status;
 
       $("bookingList").appendChild(block);
+      if (item.canCancel && item.status === "已成立") {
+        const cancel = makeButton($("bookingList"), "取消此預約", async () => {
+          if (!confirm("確定取消 " + item.date + " " + item.time + " 的預約？")) return;
+          cancel.disabled = true;
+          try {
+            const result = await apiPost("cancel", {bookingId: item.bookingId});
+            alert(result.message || "請查詢預約狀態");
+            $("myBookings").click();
+            loadSlots();
+          } catch (error) {
+            alert("取消結果未確認，請重新查詢我的預約，勿重複操作。");
+            $("myBookings").click();
+          }
+        });
+      }
     });
 
   } catch (error) {
@@ -588,6 +603,7 @@ async function start() {
       identity.displayName;
 
     $("myBookings").disabled = false;
+    $("submitBooking").disabled = false;
 
   } catch (error) {
     $("status").textContent =
@@ -595,6 +611,50 @@ async function start() {
   }
 }
 
+let pending = null;
+$("submitBooking").addEventListener("click", async () => {
+  const button = $("submitBooking");
+  const service = pageData.services.find(x => x.id === $("service").value);
+  const location = pageData.locations.find(x => x.id === locationId);
+  const booking = {
+    serviceId: $("service").value, locationId,
+    date: $("date").value, time: selectedTime,
+    name: $("name").value.trim(),
+    phone: $("phone").value.replace(/[\s-]/g, ""),
+    address: $("address").value.trim(), note: $("note").value.trim()
+  };
+  const signature = JSON.stringify(booking);
+  if (pending && pending.signature !== signature) {
+    alert("上一筆預約結果尚未確認，請先查詢我的預約或聯繫客服，勿重新送出不同資料。"); return;
+  }
+  if (!service || !location || !booking.date || !booking.time ||
+      booking.date < $("date").min || booking.date > $("date").max ||
+      !booking.name || booking.name.length > 50 || !/^09\d{8}$/.test(booking.phone) ||
+      (location.addressRequired && !booking.address) || booking.address.length > 200 || booking.note.length > 500) {
+    alert("請確認服務、地點、日期、時段、姓名、10碼手機及到府地址，備註最多500字。"); return;
+  }
+  if (!confirm(["請確認預約內容", service.name, location.name, booking.address,
+    booking.date + " " + booking.time, service.duration + " 分鐘｜" + money(service.price),
+    booking.name, booking.phone, booking.note, "確定建立預約？"].filter(Boolean).join("\n"))) return;
+  if (!pending) pending = {signature, requestId: crypto.randomUUID()};
+  booking.requestId = pending.requestId;
+  button.disabled = true;
+  $("submitResult").textContent = "正在送出，請勿關閉頁面…";
+  try {
+    const result = await apiPost("book", {booking});
+    if (result.success && result.status === "已成立") {
+      pending = null;
+      $("submitResult").textContent = "✓ 預約已成立！" + (result.notification?.success === true ? " LINE 通知已送出。" : " 請至我的預約確認，LINE 通知狀態需確認。");
+      $("name").value = $("phone").value = $("note").value = $("address").value = "";
+      loadSlots();
+      $("myBookings").click();
+    } else {
+      $("submitResult").textContent = (result.message || "預約未確認") + " 請先查詢我的預約或聯繫客服，勿重新建立。";
+    }
+  } catch (error) {
+    $("submitResult").textContent = "連線異常，預約結果未確認。請先查詢我的預約；如需重試，保持原資料不變。";
+  } finally { button.disabled = false; }
+});
 start();
 </script>
 
