@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Y.S 美學｜V22 線上預約</title>
+<title>Y.S 美學｜V24 線上預約</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 
 <style>
@@ -141,6 +141,12 @@ footer {
 }
 
 [hidden] { display: none !important; }
+.calendar-nav { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; text-align:center; }
+.calendar-grid button { min-width:0; min-height:52px; padding:4px 0; background:#F8E9ED; font-size:14px; }
+.calendar-grid button:disabled { background:#E7E1E2; opacity:1; color:#777; }
+.calendar-grid button.selected { background:var(--primary); color:white; }
+.calendar-grid small { display:block; font-size:10px; }
 </style>
 </head>
 
@@ -186,7 +192,10 @@ footer {
 
 <section class="card">
   <h2>03｜選擇預約日期</h2>
-  <input id="date" type="date" disabled>
+  <input id="date" type="hidden">
+  <div class="calendar-nav"><button type="button" id="prevMonth">‹</button><strong id="monthTitle"></strong><button type="button" id="nextMonth">›</button></div>
+  <div id="calendarGrid" class="calendar-grid"></div>
+  <p class="notice">粉色：開放預約｜灰色：教學、公休或未開放</p>
   <p id="dateHint" class="notice"></p>
 </section>
 
@@ -242,7 +251,7 @@ footer {
 
 <footer>
   Y.S 美學｜Beauty &amp; Aesthetics<br>
-  V22 預約系統測試版
+  V24 預約系統測試版
 </footer>
 
 <script>
@@ -422,7 +431,44 @@ function renderLocations() {
     });
 }
 
+let calendarMonth = "";
+function renderCalendar() {
+  const grid = $("calendarGrid");
+  grid.replaceChildren();
+  const [y,m] = calendarMonth.split("-").map(Number);
+  $("monthTitle").textContent = y + " 年 " + m + " 月";
+  $("prevMonth").disabled = calendarMonth <= pageData.dateRange.min.slice(0,7);
+  $("nextMonth").disabled = calendarMonth >= pageData.dateRange.max.slice(0,7);
+  for (const w of ["日","一","二","三","四","五","六"]) {
+    const el = document.createElement("span"); el.textContent=w; grid.appendChild(el);
+  }
+  for(let i=0;i<new Date(y,m-1,1).getDay();i++) grid.appendChild(document.createElement("span"));
+  for(let d=1;d<=new Date(y,m,0).getDate();d++) {
+    const date=calendarMonth+"-"+String(d).padStart(2,"0");
+    const info=pageData.calendarDays?.[date];
+    const inRange=date>=pageData.dateRange.min && date<=pageData.dateRange.max;
+    const allowed=inRange && info?.bookable===true;
+    const b=makeButton(grid,String(d),()=>{ $("date").value=date; renderCalendar(); loadSlots(); });
+    b.disabled=!allowed;
+    b.classList.toggle("selected",$("date").value===date);
+    const label=document.createElement("small");
+    label.textContent=allowed?"開放":inRange && info?.bookable===false?(String(info.title||"").includes("教學")?"教學":"公休"):"—";
+    b.appendChild(label);
+  }
+}
+function changeCalendarMonth(step) {
+  const [y,m]=calendarMonth.split("-").map(Number);
+  const next=new Date(y,m-1+step,1);
+  const key=next.getFullYear()+"-"+String(next.getMonth()+1).padStart(2,"0");
+  if(key<pageData.dateRange.min.slice(0,7)||key>pageData.dateRange.max.slice(0,7)) return;
+  calendarMonth=key; renderCalendar();
+}
+$("prevMonth").onclick=()=>changeCalendarMonth(-1);
+$("nextMonth").onclick=()=>changeCalendarMonth(1);
 function renderSettings() {
+  if (!pageData.calendarDays || typeof pageData.calendarDays !== "object") throw new Error("尚未取得 V24 月曆資料，請確認 API 部署版本");
+  calendarMonth=pageData.dateRange.min.slice(0,7);
+  renderCalendar();
   $("date").min = pageData.dateRange.min;
   $("date").max = pageData.dateRange.max;
   $("date").disabled = false;
@@ -573,7 +619,7 @@ async function start() {
     renderSettings();
 
     $("status").textContent =
-      "✓ V22 預約資料載入成功";
+      "✓ V24 預約資料載入成功";
 
   } catch (error) {
     $("status").textContent =
@@ -628,7 +674,8 @@ $("submitBooking").addEventListener("click", async () => {
     alert("上一筆預約結果尚未確認，請先查詢我的預約或聯繫客服，勿重新送出不同資料。"); return;
   }
   if (!service || !location || !booking.date || !booking.time ||
-      booking.date < $("date").min || booking.date > $("date").max ||
+      booking.date < pageData.dateRange.min || booking.date > pageData.dateRange.max ||
+      pageData.calendarDays?.[booking.date]?.bookable !== true ||
       !booking.name || booking.name.length > 50 || !/^09\d{8}$/.test(booking.phone) ||
       (location.addressRequired && !booking.address) || booking.address.length > 200 || booking.note.length > 500) {
     alert("請確認服務、地點、日期、時段、姓名、10碼手機及到府地址，備註最多500字。"); return;
