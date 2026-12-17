@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Y.S 美學｜V31 線上預約</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+:root {
+  --primary: #B5818D;
+  --secondary: #80505B;
+  --background: #FAF4F1;
+  --light: #FFF9F5;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--secondary);
+  font-family: "Noto Sans TC", Arial, sans-serif;
+}
+
+header {
+  text-align: center;
+  padding: 38px 20px;
+  background: linear-gradient(135deg,
+    #DFC0C5, #B5818D, #986875);
+  color: white;
+}
+
+header h1 {
+  font-size: 32px;
+  letter-spacing: 5px;
+  margin: 0 0 10px;
+}
+
+header p {
+  margin: 10px 0;
+  letter-spacing: 2px;
+}
+
+main {
+  max-width: 600px;
+  margin: auto;
+  padding: 18px;
+}
+
+.card {
+  background: white;
+  border: 1px solid #EAD8DC;
+  border-radius: 18px;
+  padding: 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 4px 15px #80505B0A;
+}
+
+h2 {
+  font-size: 17px;
+  margin: 0 0 18px;
+}
+
+label {
+  display: block;
+  margin: 14px 0 8px;
+  font-size: 14px;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #D9BCC4;
+  border-radius: 10px;
+  background: white;
+  color: #80505B;
+  font: inherit;
+}
+
+textarea {
+  min-height: 85px;
+  resize: vertical;
+}
+
+button {
+  cursor: pointer;
+  border: 1px solid #D9BCC4;
+  border-radius: 12px;
+  background: white;
+  color: #80505B;
+  padding: 14px;
+  font: inherit;
+}
+
+button.selected, button.primary {
+  background: var(--primary);
+  color: white;
+  border-color: var(--primary);
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.full { width: 100%; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.stack {
+  display: grid;
+  gap: 10px;
+}
+
+#status {
+  line-height: 1.8;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+#serviceInfo {
+  margin-top: 12px;
+  line-height: 1.8;
+}
+
+.notice {
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+footer {
+  padding: 20px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+[hidden] { display: none !important; }
+.calendar-nav { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; text-align:center; }
+.calendar-grid button { min-width:0; min-height:52px; padding:4px 0; background:#F8E9ED; font-size:14px; }
+.calendar-grid button:disabled { background:#E7E1E2; opacity:1; color:#777; }
+.calendar-grid button.selected { background:var(--primary); color:white; }
+.calendar-grid small { display:block; font-size:10px; }
+.payment-detail { background: var(--light); border: 1px solid #EAD8DC; border-radius: 12px; padding: 14px; margin: 10px 0 18px; line-height: 1.8; overflow-wrap: anywhere; }
+.payment-detail strong { display:block; font-size:18px; }
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Y.S 美學</h1>
+  <p>Beauty &amp; Aesthetics</p>
+  <p>專屬美麗・線上預約</p>
+  <small>溫柔・安心・美麗・自信</small>
+</header>
+
+<main>
+
+<section class="card">
+  <div id="status">正在載入預約系統…</div>
+  <button id="login" class="primary full"
+          hidden>使用 LINE 登入</button>
+</section>
+
+<section class="card">
+  <h2>01｜選擇服務分類</h2>
+  <div id="categories" class="grid"></div>
+
+  <label for="service">服務項目</label>
+  <select id="service" disabled>
+    <option value="">請先選擇服務分類</option>
+  </select>
+
+  <div id="serviceInfo"></div>
+</section>
+
+<section class="card">
+  <h2>02｜選擇服務地點</h2>
+  <div id="locations" class="stack"></div>
+
+  <div id="addressBox" hidden>
+    <label for="address">到府服務地址（必填）</label>
+    <input id="address"
+           placeholder="請填寫完整服務地址">
+  </div>
+</section>
+
+<section class="card">
+  <h2>03｜選擇預約日期</h2>
+  <input id="date" type="hidden">
+  <div class="calendar-nav"><button type="button" id="prevMonth">‹</button><strong id="monthTitle"></strong><button type="button" id="nextMonth">›</button></div>
+  <div id="calendarGrid" class="calendar-grid"></div>
+  <p class="notice">粉色：開放預約｜灰色：教學、公休或未開放</p>
+  <p id="dateHint" class="notice"></p>
+</section>
+
+<section class="card">
+  <h2>04｜選擇預約時段</h2>
+  <div id="slots" class="grid"></div>
+  <p id="slotHint" class="notice">
+    請先選擇服務及日期。
+  </p>
+</section>
+
+<section class="card">
+  <h2>05｜填寫顧客資料</h2>
+
+  <label for="name">顧客姓名</label>
+  <input id="name" autocomplete="name"
+         placeholder="請輸入姓名">
+
+  <label for="phone">聯絡電話</label>
+  <input id="phone" type="tel"
+         autocomplete="tel"
+         placeholder="09XXXXXXXX"
+         maxlength="10">
+
+  <label for="note">其他備註（選填）</label>
+  <textarea id="note"
+            placeholder="如有其他需求，請在此填寫"></textarea>
+</section>
+
+<section class="card">
+  <h2>06｜預約須知</h2>
+  <div id="rules" class="notice"></div>
+  <p id="submitResult" class="notice" role="status"></p>
+
+  <button id="submitBooking" class="primary full" disabled>
+    確認送出預約
+  </button>
+
+  <p class="notice">
+    目前為 V31 測試版，送出仍會建立真實預約紀錄。付款功能尚待驗收，請勿自行匯款。
+  </p>
+</section>
+
+<section class="card">
+  <h2>我的預約</h2>
+  <button id="myBookings" class="full" disabled>
+    查詢我的預約
+  </button>
+  <div id="bookingList"></div>
+</section>
+
+</main>
+
+<footer>
+  Y.S 美學｜Beauty &amp; Aesthetics<br>
+  V31 預約系統測試版
+</footer>
+
+<script>
+"use strict";
+
+const LIFF_ID = "2012982010-Aqhr4D9q";
+
+const API_URL =
+  "https://script.google.com/macros/s/AKfycby6Ba4n1SuDvAzVHu0iYGu_hBw7DlaaRLjEP8kAmWni4_Iy5e92m08gBKveFbyZtKZY/exec";
+
+const $ = id => document.getElementById(id);
+
+let pageData = null;
+let categoryId = "";
+let locationId = "";
+let selectedTime = "";
+let requestNumber = 0;
+
+function money(value) {
+  return "NT$" + Number(value).toLocaleString("zh-TW");
+}
+
+async function apiGet(action, params = {}) {
+  const url = new URL(API_URL);
+
+  url.searchParams.set("api", "v22");
+  url.searchParams.set("action", action);
+
+  Object.entries(params).forEach(([key, value]) => {
+    url.searchParams.set(key, value);
+  });
+
+  const response = await fetch(url.toString(), {
+    method: "GET",
+    redirect: "follow",
+    cache: "no-store"
+  });
+
+  if (!response.ok) {
+    throw new Error("HTTP " + response.status);
+  }
+
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || "資料讀取失敗");
+  }
+
+  return data;
+}
+
+async function apiPost(action, payload = {}) {
+  const idToken = liff.getIDToken();
+
+  if (!idToken) {
+    throw new Error("請重新登入 LINE");
+  }
+
+  const url = new URL(API_URL);
+  url.searchParams.set("api", "v22");
+
+  const response = await fetch(url.toString(), {
+    method: "POST",
+    redirect: "follow",
+    headers: {
+      "Content-Type": "text/plain;charset=UTF-8"
+    },
+    body: JSON.stringify({
+      api: "v22",
+      action: action,
+      idToken: idToken,
+      ...payload
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error("HTTP " + response.status);
+  }
+
+  const data = await response.json();
+
+  if (!data.success && action !== "book" && action !== "cancel") {
+    throw new Error(data.message || "驗證失敗");
+  }
+
+  return data;
+}
+
+function makeButton(container, text, callback) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
+  button.addEventListener("click", callback);
+  container.appendChild(button);
+  return button;
+}
+
+function selectButton(container, button) {
+  container.querySelectorAll("button").forEach(b => {
+    b.classList.toggle("selected", b === button);
+  });
+}
+
+function normalize(value) {
+  return String(value || "")
+    .replace(/\s/g, "")
+    .toUpperCase();
+}
+
+function renderCategories() {
+  $("categories").replaceChildren();
+
+  pageData.categories
+    .filter(item => item.enabled)
+    .forEach(item => {
+      const button = makeButton(
+        $("categories"),
+        item.name,
+        () => {
+          categoryId = item.id;
+          selectButton($("categories"), button);
+          renderServices(item);
+          loadSlots();
+        }
+      );
+    });
+}
+
+function renderServices(category) {
+  const select = $("service");
+
+  select.replaceChildren(
+    new Option("請選擇服務項目", "")
+  );
+
+  $("serviceInfo").textContent = "";
+
+  pageData.services.filter(service => {
+    return normalize(service.category) ===
+           normalize(category.name) ||
+           normalize(service.category) ===
+           normalize(category.id);
+  }).forEach(service => {
+    select.add(new Option(
+      service.name + "｜" + money(service.price),
+      service.id
+    ));
+  });
+
+  select.disabled = false;
+}
+
+function renderLocations() {
+  $("locations").replaceChildren();
+
+  pageData.locations
+    .filter(item => item.enabled)
+    .forEach(item => {
+      const button = makeButton(
+        $("locations"),
+        item.name,
+        () => {
+          locationId = item.id;
+          selectButton($("locations"), button);
+
+          $("addressBox").hidden =
+            !item.addressRequired;
+
+          $("address").required =
+            Boolean(item.addressRequired);
+
+          if (!item.addressRequired) {
+            $("address").value = "";
+          }
+        }
+      );
+    });
+}
+
+let calendarMonth = "";
+function renderCalendar() {
+  const grid = $("calendarGrid");
+  grid.replaceChildren();
+  const [y,m] = calendarMonth.split("-").map(Number);
+  $("monthTitle").textContent = y + " 年 " + m + " 月";
+  $("prevMonth").disabled = calendarMonth <= pageData.dateRange.min.slice(0,7);
+  $("nextMonth").disabled = calendarMonth >= pageData.dateRange.max.slice(0,7);
+  for (const w of ["日","一","二","三","四","五","六"]) {
+    const el = document.createElement("span"); el.textContent=w; grid.appendChild(el);
+  }
+  for(let i=0;i<new Date(y,m-1,1).getDay();i++) grid.appendChild(document.createElement("span"));
+  for(let d=1;d<=new Date(y,m,0).getDate();d++) {
+    const date=calendarMonth+"-"+String(d).padStart(2,"0");
+    const info=pageData.calendarDays?.[date];
+    const inRange=date>=pageData.dateRange.min && date<=pageData.dateRange.max;
+    const allowed=inRange && info?.bookable===true;
+    const b=makeButton(grid,String(d),()=>{ $("date").value=date; renderCalendar(); loadSlots(); });
+    b.disabled=!allowed;
+    b.classList.toggle("selected",$("date").value===date);
+    const label=document.createElement("small");
+    label.textContent=allowed?"開放":inRange && info?.bookable===false?(String(info.title||"").includes("教學")?"教學":"公休"):"—";
+    b.appendChild(label);
+  }
+}
+function changeCalendarMonth(step) {
+  const [y,m]=calendarMonth.split("-").map(Number);
+  const next=new Date(y,m-1+step,1);
+  const key=next.getFullYear()+"-"+String(next.getMonth()+1).padStart(2,"0");
+  if(key<pageData.dateRange.min.slice(0,7)||key>pageData.dateRange.max.slice(0,7)) return;
+  calendarMonth=key; renderCalendar();
+}
+$("prevMonth").onclick=()=>changeCalendarMonth(-1);
+$("nextMonth").onclick=()=>changeCalendarMonth(1);
+function renderSettings() {
+  if (!pageData.calendarDays || typeof pageData.calendarDays !== "object") throw new Error("尚未取得 V24 月曆資料，請確認 API 部署版本");
+  calendarMonth=pageData.dateRange.min.slice(0,7);
+  renderCalendar();
+  $("date").min = pageData.dateRange.min;
+  $("date").max = pageData.dateRange.max;
+  $("date").disabled = false;
+
+  $("dateHint").textContent =
+    "開放預約：" + pageData.dateRange.min +
+    " ～ " + pageData.dateRange.max;
+
+  const settings = pageData.settings;
+
+  $("rules").textContent =
+    "最早提前 " + settings.minAdvanceDays +
+    " 天預約；最遠開放 " +
+    settings.maxAdvanceDays +
+    " 天。每日最多 " +
+    settings.maxDailyBookings +
+    " 組預約。取消須距預約時間至少 " +
+    settings.cancelBeforeHours + " 小時。";
+}
+
+async function loadSlots() {
+  const currentRequest = ++requestNumber;
+
+  selectedTime = "";
+  $("slots").replaceChildren();
+
+  const serviceId = $("service").value;
+  const date = $("date").value;
+
+  if (!serviceId || !date) {
+    $("slotHint").textContent =
+      "請先選擇服務及日期。";
+    return;
+  }
+
+  $("slotHint").textContent =
+    "正在查詢即時空位…";
+
+  try {
+    const data = await apiGet("slots", {
+      serviceId: serviceId,
+      date: date
+    });
+
+    if (currentRequest !== requestNumber) return;
+
+    data.slots.forEach(item => {
+      const button = makeButton(
+        $("slots"),
+        item.time + "｜" + item.status,
+        () => {
+          selectedTime = item.time;
+          selectButton($("slots"), button);
+        }
+      );
+
+      button.disabled = !item.available;
+    });
+
+    $("slotHint").textContent =
+      "當日已預約：" + data.dailyCount +
+      " / " + data.maxDailyBookings + " 組";
+
+  } catch (error) {
+    if (currentRequest !== requestNumber) return;
+
+    $("slotHint").textContent =
+      "空位讀取失敗：" + error.message;
+  }
+}
+
+$("service").addEventListener("change", () => {
+  const service = pageData.services.find(
+    item => item.id === $("service").value
+  );
+
+  $("serviceInfo").textContent = service
+    ? "服務時間：" + service.duration +
+      " 分鐘｜服務費用：" + money(service.price)
+    : "";
+
+  loadSlots();
+});
+
+$("date").addEventListener("change", loadSlots);
+
+function renderPayment(container, item) {
+  const p = item.payment;
+  if (!p || typeof p !== "object") return;
+  const box = document.createElement("div");
+  box.className = "payment-detail notice";
+  const add = (label, value, strong = false) => {
+    const el = document.createElement(strong ? "strong" : "div");
+    el.textContent = label + value;
+    box.appendChild(el);
+  };
+  const amount = v => typeof v === "number" && Number.isFinite(v) && v >= 0 ? money(v) : "待確認";
+  add("付款狀態：", p.paymentStatus || "待確認", true);
+  add("服務總金額：", amount(p.totalAmount));
+  add("應付訂金：", amount(p.depositAmount));
+  add("實收訂金：", amount(p.receivedDeposit));
+  add("約定尾款：", amount(p.balanceAmount));
+  add("尾款狀態：", p.balanceStatus || "待確認");
+  if (p.paymentStatus === "待付訂金") {
+    add("付款期限（台灣時間）：", p.deadline || "待確認");
+    add("", p.expired ? "付款期限已過，請聯繫老師確認，勿自行匯款。" : "正式收款尚未開放，請勿匯款。銀行轉帳將由老師人工核帳。");
+  }
+  if (p.paymentStatus === "已收訂金") add("", "已登記訂金，請依預約狀態及老師通知為準。");
+  container.appendChild(box);
+}
+
+$("myBookings").addEventListener("click", async () => {
+  const button = $("myBookings");
+  button.disabled = true;
+
+  $("bookingList").textContent = "正在查詢…";
+
+  try {
+    const data = await apiPost("myBookings");
+
+    $("bookingList").replaceChildren();
+
+    if (!data.bookings.length) {
+      $("bookingList").textContent =
+        "目前沒有預約紀錄。";
+    }
+
+    data.bookings.forEach(item => {
+      const block = document.createElement("p");
+      block.className = "notice";
+
+      block.textContent =
+        item.serviceName + "｜" +
+        item.date + " " + item.time + "｜" +
+        item.location + "｜" + item.status;
+
+      $("bookingList").appendChild(block);
+      renderPayment($("bookingList"), item);
+      if (!item.payment && item.canCancel && item.status === "已成立") {
+        const cancel = makeButton($("bookingList"), "取消此預約", async () => {
+          if (!confirm("確定取消 " + item.date + " " + item.time + " 的預約？")) return;
+          cancel.disabled = true;
+          try {
+            const result = await apiPost("cancel", {bookingId: item.bookingId});
+            alert(result.message || "請查詢預約狀態");
+            $("myBookings").click();
+            loadSlots();
+          } catch (error) {
+            alert("取消結果未確認，請重新查詢我的預約，勿重複操作。");
+            $("myBookings").click();
+          }
+        });
+      }
+    });
+
+  } catch (error) {
+    $("bookingList").textContent =
+      "查詢失敗：" + error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+async function start() {
+  try {
+    pageData = await apiGet("init");
+
+    if (pageData.version !== "V22") {
+      throw new Error("API 版本不正確");
+    }
+
+    renderCategories();
+    renderLocations();
+    renderSettings();
+
+    $("status").textContent =
+      "✓ V31 預約資料載入成功";
+
+  } catch (error) {
+    $("status").textContent =
+      "預約資料載入失敗：" + error.message;
+    return;
+  }
+
+  try {
+    await liff.init({ liffId: LIFF_ID });
+
+    if (!liff.isLoggedIn()) {
+      $("status").textContent +=
+        "｜尚未登入 LINE";
+
+      $("login").hidden = false;
+      $("login").onclick = () => liff.login();
+      return;
+    }
+
+    $("status").textContent =
+      "LINE 已登入，正在驗證身分…";
+
+    const identity = await apiPost("identity");
+
+    $("status").textContent =
+      "✓ LINE 身分驗證成功｜歡迎 " +
+      identity.displayName;
+
+    $("myBookings").disabled = false;
+    $("submitBooking").disabled = false;
+
+  } catch (error) {
+    $("status").textContent =
+      "LINE 驗證尚未完成：" + error.message;
+  }
+}
+
+let pending = null;
+$("submitBooking").addEventListener("click", async () => {
+  const button = $("submitBooking");
+  const service = pageData.services.find(x => x.id === $("service").value);
+  const location = pageData.locations.find(x => x.id === locationId);
+  const booking = {
+    serviceId: $("service").value, locationId,
+    date: $("date").value, time: selectedTime,
+    name: $("name").value.trim(),
+    phone: $("phone").value.replace(/[\s-]/g, ""),
+    address: $("address").value.trim(), note: $("note").value.trim()
+  };
+  const signature = JSON.stringify(booking);
+  if (pending && pending.signature !== signature) {
+    alert("上一筆預約結果尚未確認，請先查詢我的預約或聯繫客服，勿重新送出不同資料。"); return;
+  }
+  if (!service || !location || !booking.date || !booking.time ||
+      booking.date < pageData.dateRange.min || booking.date > pageData.dateRange.max ||
+      pageData.calendarDays?.[booking.date]?.bookable !== true ||
+      !booking.name || booking.name.length > 50 || !/^09\d{8}$/.test(booking.phone) ||
+      (location.addressRequired && !booking.address) || booking.address.length > 200 || booking.note.length > 500) {
+    alert("請確認服務、地點、日期、時段、姓名、10碼手機及到府地址，備註最多500字。"); return;
+  }
+  if (!confirm(["請確認預約內容", service.name, location.name, booking.address,
+    booking.date + " " + booking.time, service.duration + " 分鐘｜" + money(service.price),
+    booking.name, booking.phone, booking.note, "確定建立預約？"].filter(Boolean).join("\n"))) return;
+  if (!pending) pending = {signature, requestId: crypto.randomUUID()};
+  booking.requestId = pending.requestId;
+  button.disabled = true;
+  $("submitResult").textContent = "正在送出，請勿關閉頁面…";
+  try {
+    const result = await apiPost("book", {booking});
+    if (result.success && result.status === "待付訂金") {
+      pending = null;
+      $("submitResult").textContent = "預約時段已保留，尚未正式成立。請至我的預約確認訂金與期限。目前請勿匯款。";
+      $("name").value = $("phone").value = $("note").value = $("address").value = "";
+      loadSlots();
+      $("myBookings").click();
+    } else if (result.success && result.status === "已成立") {
+      pending = null;
+      $("submitResult").textContent = "✓ 預約已成立！" + (result.notification?.success === true ? " LINE 通知已送出。" : " 請至我的預約確認，LINE 通知狀態需確認。");
+      $("name").value = $("phone").value = $("note").value = $("address").value = "";
+      loadSlots();
+      $("myBookings").click();
+    } else {
+      $("submitResult").textContent = (result.message || "預約未確認") + " 請先查詢我的預約或聯繫客服，勿重新建立。";
+    }
+  } catch (error) {
+    $("submitResult").textContent = "連線異常，預約結果未確認。請先查詢我的預約；如需重試，保持原資料不變。";
+  } finally { button.disabled = false; }
+});
+start();
+</script>
+
+</body>
+</html>
