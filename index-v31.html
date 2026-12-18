@@ -127,6 +127,41 @@ button:disabled {
   margin-top: 12px;
   line-height: 1.8;
 }
+.addon-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid #EAD8DC;
+  border-radius: 12px;
+  background: var(--light);
+}
+.addon-box > strong {
+  display: block;
+  font-size: 14px;
+}
+.addon-choice {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 10px 0 0;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.addon-choice input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin: 0;
+  flex: 0 0 22px;
+  accent-color: var(--primary);
+}
+.addon-choice span {
+  display: block;
+  line-height: 1.6;
+}
+.addon-choice small {
+  display: block;
+  font-size: 13px;
+}
 
 .notice {
   font-size: 13px;
@@ -178,7 +213,14 @@ footer {
     <option value="">請先選擇服務分類</option>
   </select>
 
-  <div id="serviceInfo"></div>
+  <div id="addonBox" class="addon-box" hidden>
+    <strong>腹直肌專屬加購</strong>
+    <label for="breastAddon" class="addon-choice">
+      <input id="breastAddon" type="checkbox" disabled>
+      <span><strong>美胸保養</strong><small>加 20 分鐘｜+NT$500</small></span>
+    </label>
+  </div>
+  <div id="serviceInfo" aria-live="polite"></div>
 </section>
 
 <section class="card">
@@ -389,13 +431,13 @@ function renderServices(category) {
     new Option("請選擇服務項目", "")
   );
 
-  $("serviceInfo").textContent = "";
+  updateServiceSelection(true);
 
   pageData.services.filter(service => {
-    return normalize(service.category) ===
-           normalize(category.name) ||
-           normalize(service.category) ===
-           normalize(category.id);
+    // 組合服務由加購選項切換，不列為獨立服務。
+    return service.id !== "S06A" &&
+          (normalize(service.category) === normalize(category.name) ||
+           normalize(service.category) === normalize(category.id));
   }).forEach(service => {
     select.add(new Option(
       service.name + "｜" + money(service.price),
@@ -404,6 +446,42 @@ function renderServices(category) {
   });
 
   select.disabled = false;
+}
+
+// S06A 是後端服務項目設定中的完整組合服務，不採用網頁自行計算的金額。
+function getBreastAddonVariant() {
+  if (!pageData || !Array.isArray(pageData.services)) return null;
+  const bases = pageData.services.filter(x => x.id === "S06");
+  const variants = pageData.services.filter(x => x.id === "S06A");
+  if (bases.length !== 1 || variants.length !== 1) return null;
+  const base = bases[0], variant = variants[0];
+  if (normalize(base.category) !== normalize(variant.category) ||
+      Number(variant.duration) !== Number(base.duration) + 20 ||
+      Number(variant.price) !== Number(base.price) + 500 ||
+      !String(variant.name || "").includes("美胸保養")) return null;
+  return variant;
+}
+
+function getSelectedService() {
+  if (!pageData || !Array.isArray(pageData.services)) return null;
+  const base = pageData.services.find(x => x.id === $("service").value);
+  if (!base || base.id === "S06A") return null;
+  if ($("breastAddon").checked) {
+    return base.id === "S06" ? getBreastAddonVariant() : null;
+  }
+  return base;
+}
+
+function updateServiceSelection(resetAddon) {
+  const addon = $("breastAddon");
+  const available = $("service").value === "S06" && !!getBreastAddonVariant();
+  if (resetAddon || !available) addon.checked = false;
+  addon.disabled = !available;
+  $("addonBox").hidden = !available;
+  const service = getSelectedService();
+  $("serviceInfo").textContent = service
+    ? "服務時間：" + service.duration + " 分鐘｜服務費用：" + money(service.price)
+    : "";
 }
 
 function renderLocations() {
@@ -497,7 +575,8 @@ async function loadSlots() {
   selectedTime = "";
   $("slots").replaceChildren();
 
-  const serviceId = $("service").value;
+  const service = getSelectedService();
+  const serviceId = service ? service.id : "";
   const date = $("date").value;
 
   if (!serviceId || !date) {
@@ -543,15 +622,13 @@ async function loadSlots() {
 }
 
 $("service").addEventListener("change", () => {
-  const service = pageData.services.find(
-    item => item.id === $("service").value
-  );
+  updateServiceSelection(true);
+  loadSlots();
+});
 
-  $("serviceInfo").textContent = service
-    ? "服務時間：" + service.duration +
-      " 分鐘｜服務費用：" + money(service.price)
-    : "";
-
+$("breastAddon").addEventListener("change", () => {
+  updateServiceSelection(false);
+  // 加購與取消加購都重新計算時段，避免沿用 90 分鐘的空位。
   loadSlots();
 });
 
@@ -734,10 +811,10 @@ async function start() {
 let pending = null;
 $("submitBooking").addEventListener("click", async () => {
   const button = $("submitBooking");
-  const service = pageData.services.find(x => x.id === $("service").value);
+  const service = getSelectedService();
   const location = pageData.locations.find(x => x.id === locationId);
   const booking = {
-    serviceId: $("service").value, locationId,
+    serviceId: service ? service.id : "", locationId,
     date: $("date").value, time: selectedTime,
     name: $("name").value.trim(),
     phone: $("phone").value.replace(/[\s-]/g, ""),
