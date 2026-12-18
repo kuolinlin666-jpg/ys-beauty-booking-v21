@@ -557,7 +557,7 @@ $("service").addEventListener("change", () => {
 
 $("date").addEventListener("change", loadSlots);
 
-function renderPayment(container, item) {
+function renderPayment(container, item, bankEnabled) {
   const p = item.payment;
   if (!p || typeof p !== "object") return;
   const box = document.createElement("div");
@@ -576,8 +576,54 @@ function renderPayment(container, item) {
   add("尾款狀態：", p.balanceStatus || "待確認");
   if (p.paymentStatus === "待付訂金") {
     add("付款期限（台灣時間）：", p.deadline || "待確認");
-    add("", p.expired ? "付款期限已過，請聯繫老師確認，勿自行匯款。" : "正式收款尚未開放，請勿匯款。銀行轉帳將由老師人工核帳。");
+    if (p.expired) add("", "付款期限已過，請聯繫老師確認，勿自行匯款。");
+    else if (!bankEnabled) add("", "正式收款尚未開放，請勿匯款。");
+    else if (item.status === "待付訂金") {
+      const info = makeButton(box, "查看匯款資訊／回報末五碼", async () => {
+        info.disabled = true;
+        const panel = document.createElement("div");
+        panel.className = "payment-detail";
+        box.appendChild(panel);
+        try {
+          const result = await apiPost("bankInfo", {bookingId:item.bookingId});
+          if (result.paymentStatus === "待核帳") {
+            panel.textContent = result.message;
+            return;
+          }
+          if (!result.bank || result.paymentStatus !== "待付訂金") throw new Error("付款資訊不完整");
+          const b = result.bank;
+          for (const message of ["應付訂金："+money(result.depositAmount),
+            "銀行："+b.name+"（"+b.code+"）", "分行："+b.branch,
+            "戶名："+b.holder, "帳號："+b.account, "付款期限："+result.deadline,
+            "已完成匯款後，再填寫匯款帳號末五碼。"]) {
+            const line=document.createElement("div"); line.textContent=message; panel.appendChild(line);
+          }
+          const label=document.createElement("label");
+          label.textContent="匯款帳號末五碼";
+          const input=document.createElement("input");
+          input.type="text"; input.inputMode="numeric"; input.maxLength=5;
+          input.placeholder="例：00123"; input.autocomplete="off";
+          label.appendChild(input); panel.appendChild(label);
+          const submit=makeButton(panel,"送出匯款回報",async()=>{
+            const lastFive=input.value.trim();
+            if (!/^\d{5}$/.test(lastFive)) {alert("請輸入五位數字（包含前方的0）。");return;}
+            if (!confirm("確認已完成匯款，末五碼為 "+lastFive+"？")) return;
+            submit.disabled=true;
+            try {
+              const report=await apiPost("reportBankTransfer",{bookingId:item.bookingId,lastFive});
+              alert(report.message);
+              panel.replaceChildren(document.createTextNode(report.message));
+              $("myBookings").click();
+            } catch(error) {
+              alert(error.message+"；請查詢我的預約確認回報狀態。");
+              submit.disabled=false;
+            }
+          });
+        } catch(error) { panel.textContent=error.message; info.disabled=false; }
+      });
+    }
   }
+  if (p.paymentStatus === "待核帳") add("", "已收到匯款回報，尚未確認入帳，請勿重複匯款。");
   if (p.paymentStatus === "已收訂金") add("", "已登記訂金，請依預約狀態及老師通知為準。");
   container.appendChild(box);
 }
@@ -608,7 +654,7 @@ $("myBookings").addEventListener("click", async () => {
         item.location + "｜" + item.status;
 
       $("bookingList").appendChild(block);
-      renderPayment($("bookingList"), item);
+      renderPayment($("bookingList"), item, data.bankTransferEnabled === true);
       if (!item.payment && item.canCancel && item.status === "已成立") {
         const cancel = makeButton($("bookingList"), "取消此預約", async () => {
           if (!confirm("確定取消 " + item.date + " " + item.time + " 的預約？")) return;
@@ -719,7 +765,7 @@ $("submitBooking").addEventListener("click", async () => {
     const result = await apiPost("book", {booking});
     if (result.success && result.status === "待付訂金") {
       pending = null;
-      $("submitResult").textContent = "預約時段已保留，尚未正式成立。請至我的預約確認訂金與期限。目前請勿匯款。";
+      $("submitResult").textContent = "預約時段已保留，尚未正式成立。請至我的預約確認訂金與期限。請依我的預約顯示的付款開放狀態操作。";
       $("name").value = $("phone").value = $("note").value = $("address").value = "";
       loadSlots();
       $("myBookings").click();
