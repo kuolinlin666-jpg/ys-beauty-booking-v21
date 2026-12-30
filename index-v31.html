@@ -440,7 +440,7 @@ function renderServices(category) {
            normalize(service.category) === normalize(category.id));
   }).sort((a, b) => {
     if (normalize(category.name) !== normalize("體態美學") && category.id !== "BODY") return 0;
-    const order = ["S06F", "S06", "S08F", "S08T", "S08", "S07"];
+    const order = ["S06F", "S06", "S08F", "S08T", "S08", "S07F", "S07"];
     const rank = id => order.includes(id) ? order.indexOf(id) : 999;
     return rank(a.id) - rank(b.id);
   }).forEach(service => {
@@ -848,7 +848,7 @@ $("submitBooking").addEventListener("click", async () => {
       $("name").value = $("phone").value = $("note").value = $("address").value = "";
       loadSlots();
       $("myBookings").click();
-    } else if (result.trialIneligible === true && ["S01", "S03", "S04", "S13T", "S06", "S08T"].includes(booking.serviceId)) {
+    } else if (result.trialIneligible === true && ["S01", "S03", "S04", "S13T", "S06", "S08T", "S07"].includes(booking.serviceId)) {
       // 後端於任何預約寫入前已拒絕，安全解除本次暫存，顧客自行改選正式價。
       pending = null;
       $("submitResult").textContent = result.message || "本服務首次體驗資格已使用，請改選正式價或聯繫老師確認。";
