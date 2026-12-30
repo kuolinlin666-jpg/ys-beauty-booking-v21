@@ -852,7 +852,7 @@ $("submitBooking").addEventListener("click", async () => {
       $("name").value = $("phone").value = $("note").value = $("address").value = "";
       loadSlots();
       $("myBookings").click();
-    } else if (result.trialIneligible === true && booking.serviceId === "S13T") {
+    } else if (result.trialIneligible === true && ["S01", "S03", "S04", "S13T"].includes(booking.serviceId)) {
       // 後端於任何預約寫入前已拒絕，安全解除本次暫存，顧客自行改選正式價。
       pending = null;
       $("submitResult").textContent = result.message || "本服務首次體驗資格已使用，請改選正式價或聯繫老師確認。";
