@@ -476,7 +476,7 @@ function updateServiceSelection(resetAddon) {
   $("addonBox").hidden = !available;
   const service = getSelectedService();
   $("serviceInfo").textContent = service
-    ? "服務時間：" + service.duration + " 分鐘｜服務費用：" + money(service.price)
+    ? "服務時間：" + service.duration + " 分鐘｜服務費用：" + money(service.price) + (["S05","S05T"].includes(service.id) ? "｜兩堂包套 NT$10,800：請返回官方 LINE 輸入「水光粉嫩唇優惠諮詢」，由老師確認，勿以單堂預約支付包套。" : "")
     : "";
 }
 
@@ -848,7 +848,7 @@ $("submitBooking").addEventListener("click", async () => {
       $("name").value = $("phone").value = $("note").value = $("address").value = "";
       loadSlots();
       $("myBookings").click();
-    } else if (result.trialIneligible === true && ["S01", "S03", "S04", "S13T", "S06", "S08T", "S07"].includes(booking.serviceId)) {
+    } else if (result.trialIneligible === true && ["S01", "S03", "S04", "S13T", "S06", "S08T", "S07", "S05T"].includes(booking.serviceId)) {
       // 後端於任何預約寫入前已拒絕，安全解除本次暫存，顧客自行改選正式價。
       pending = null;
       $("submitResult").textContent = result.message || "本服務首次體驗資格已使用，請改選正式價或聯繫老師確認。";
