@@ -438,6 +438,11 @@ function renderServices(category) {
     return service.id !== "S06A" &&
           (normalize(service.category) === normalize(category.name) ||
            normalize(service.category) === normalize(category.id));
+  }).sort((a, b) => {
+    if (normalize(category.name) !== normalize("體態美學") && category.id !== "BODY") return 0;
+    const order = ["S06F", "S06", "S08F", "S08T", "S08", "S07"];
+    const rank = id => order.includes(id) ? order.indexOf(id) : 999;
+    return rank(a.id) - rank(b.id);
   }).forEach(service => {
     select.add(new Option(
       service.name + "｜" + money(service.price),
@@ -448,18 +453,9 @@ function renderServices(category) {
   select.disabled = false;
 }
 
-// S06A 是後端服務項目設定中的完整組合服務，不採用網頁自行計算的金額。
+// 已取消腹直肌美胸加購，歷史訂單仍由後端保留。
 function getBreastAddonVariant() {
-  if (!pageData || !Array.isArray(pageData.services)) return null;
-  const bases = pageData.services.filter(x => x.id === "S06");
-  const variants = pageData.services.filter(x => x.id === "S06A");
-  if (bases.length !== 1 || variants.length !== 1) return null;
-  const base = bases[0], variant = variants[0];
-  if (normalize(base.category) !== normalize(variant.category) ||
-      Number(variant.duration) !== Number(base.duration) + 20 ||
-      Number(variant.price) !== Number(base.price) + 500 ||
-      !String(variant.name || "").includes("美胸保養")) return null;
-  return variant;
+  return null;
 }
 
 function getSelectedService() {
@@ -852,7 +848,7 @@ $("submitBooking").addEventListener("click", async () => {
       $("name").value = $("phone").value = $("note").value = $("address").value = "";
       loadSlots();
       $("myBookings").click();
-    } else if (result.trialIneligible === true && ["S01", "S03", "S04", "S13T"].includes(booking.serviceId)) {
+    } else if (result.trialIneligible === true && ["S01", "S03", "S04", "S13T", "S06", "S08T"].includes(booking.serviceId)) {
       // 後端於任何預約寫入前已拒絕，安全解除本次暫存，顧客自行改選正式價。
       pending = null;
       $("submitResult").textContent = result.message || "本服務首次體驗資格已使用，請改選正式價或聯繫老師確認。";
