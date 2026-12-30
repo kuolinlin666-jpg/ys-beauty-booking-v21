@@ -852,6 +852,11 @@ $("submitBooking").addEventListener("click", async () => {
       $("name").value = $("phone").value = $("note").value = $("address").value = "";
       loadSlots();
       $("myBookings").click();
+    } else if (result.trialIneligible === true && booking.serviceId === "S13T") {
+      // 後端於任何預約寫入前已拒絕，安全解除本次暫存，顧客自行改選正式價。
+      pending = null;
+      $("submitResult").textContent = result.message || "本服務首次體驗資格已使用，請改選正式價或聯繫老師確認。";
+      $("service").focus();
     } else {
       $("submitResult").textContent = (result.message || "預約未確認") + " 請先查詢我的預約或聯繫客服，勿重新建立。";
     }
